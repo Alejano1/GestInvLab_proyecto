@@ -22,7 +22,8 @@ from .serializers import (
     InsumoCreateAdminSerializer,
     InsumoUpdateAdminSerializer,
     UserCreateAdminSerializer,
-    UserUpdateAdminSerializer
+    UserUpdateAdminSerializer,
+    ServicioUpdateAdminSerializer
 )
 
 # =============================================
@@ -48,14 +49,14 @@ class MovimientoCreateView(APIView):
 class InsumoListView(APIView):
     permission_classes = [IsAuthenticated]
     def get(self, request, *args, **kwargs):
-        insumos = Insumo.objects.all().order_by('nombre')
+        insumos = Insumo.objects.filter(is_active=True).order_by('nombre')
         serializer = InsumoSerializer(insumos, many=True)
         return Response(serializer.data)
 
 class ServicioListView(APIView):
     permission_classes = [IsAuthenticated]
     def get(self, request, *args, **kwargs):
-        servicios = Servicio.objects.all().order_by('nombre')
+        servicios = Servicio.objects.filter(is_active=True).order_by('nombre')
         serializer = ServicioSerializer(servicios, many=True)
         return Response(serializer.data)
 
@@ -271,3 +272,12 @@ class AdminUserDetailView(generics.UpdateAPIView):
     permission_classes = [IsAuthenticated, IsAdminUser]
     queryset = User.objects.all()
     serializer_class = UserUpdateAdminSerializer    
+
+class AdminServicioDetailView(generics.UpdateAPIView):
+    """
+    API para que el Admin actualice el estado activo de un Servicio.
+    Endpoint: PATCH /api/inventory/admin/servicios/<int:pk>/
+    """
+    permission_classes = [IsAuthenticated, IsAdminUser]
+    queryset = Servicio.objects.all()
+    serializer_class = ServicioUpdateAdminSerializer # <--- ¡NUEVO SERIALIZER!

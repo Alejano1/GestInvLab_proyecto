@@ -22,6 +22,7 @@ urlpatterns = [
     path('admin/servicios/', views.AdminServicioView.as_view(), name='admin-servicios'),
     path('admin/insumos/<int:pk>/', views.AdminInsumoDetailView.as_view(), name='admin-insumo-detail'),
     path('admin/servicios/', views.AdminServicioView.as_view(), name='admin-servicios'),
+    path('admin/servicios/<int:pk>/', views.AdminServicioDetailView.as_view()),
     path('admin/usuarios/', views.AdminUserView.as_view(), name='admin-usuarios'),
     path('admin/usuarios/<int:pk>/', views.AdminUserDetailView.as_view(), name='admin-usuario-detail'),
 ]

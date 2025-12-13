@@ -15,7 +15,7 @@ class UserSerializer(serializers.ModelSerializer):
     """ Serializer simple para listar usuarios """
     class Meta:
         model = User
-        fields = ['id', 'username', 'first_name', 'last_name']
+        fields = ['id', 'username', 'email', 'is_staff', 'is_active', 'is_superuser']
 
 class InsumoSerializer(serializers.ModelSerializer):
     # Campo calculado
@@ -23,7 +23,7 @@ class InsumoSerializer(serializers.ModelSerializer):
     
     class Meta:
         model = Insumo
-        fields = ['id', 'nombre', 'codigo_producto', 'stock_total', 'umbral_critico']
+        fields = ['id', 'nombre', 'codigo_producto', 'stock_total', 'umbral_critico', 'is_active']
 
     def get_stock_total(self, insumo_obj):
         # Suma el stock de todos los lotes de este insumo
@@ -183,7 +183,11 @@ class InsumoUpdateAdminSerializer(serializers.ModelSerializer):
     class Meta:
         model = Insumo
         # Solo permitimos que se actualice este campo
-        fields = ['umbral_critico']
+        fields = ['umbral_critico', 'is_active']
+        extra_kwargs = {
+            'umbral_critico': {'required': False},
+            'is_active': {'required': False}
+        }
 
 class UserCreateAdminSerializer(serializers.ModelSerializer):
     """
@@ -215,3 +219,12 @@ class UserUpdateAdminSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ['is_active', 'is_staff']
+
+class ServicioUpdateAdminSerializer(serializers.ModelSerializer): # <--- ¡NUEVO SERIALIZER!
+    class Meta:
+        model = Servicio
+        # Solo necesitamos el campo de actividad
+        fields = ['is_active']
+        extra_kwargs = {
+            'is_active': {'required': False}
+        }        
