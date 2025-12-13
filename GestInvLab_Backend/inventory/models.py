@@ -3,6 +3,8 @@ from django.contrib.auth.models import User
 
 class Servicio(models.Model):
     nombre = models.CharField(max_length=255, unique=True, help_text="Ej: Medicina Hombres, Urgencias, Cesfam")
+    # --- NUEVO CAMPO ---
+    is_active = models.BooleanField(default=True, verbose_name="Activo")
 
     def __str__(self):
         return self.nombre
@@ -16,6 +18,8 @@ class Insumo(models.Model):
     nombre = models.CharField(max_length=255, verbose_name="Nombre del Insumo")
     codigo_producto = models.CharField(max_length=100, unique=True, verbose_name="Código de Producto")
     umbral_critico = models.IntegerField(default=0, verbose_name="Umbral de Stock Crítico")
+    # --- NUEVO CAMPO ---
+    is_active = models.BooleanField(default=True, verbose_name="Activo")
 
     def __str__(self):
         return f"{self.nombre} ({self.codigo_producto})"

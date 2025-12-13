@@ -1,8 +1,8 @@
-
 const API_URL = "http://127.0.0.1:8000";
 
 let currentMovementItems = [];
 let currentReportData = []; // Para exportar CSV
+let inventarioCompleto = []; // Para guardar la copia del stock y filtrar
 
 // =============================================
 // HELPERS (Funciones de Ayuda)
@@ -31,6 +31,22 @@ function logout() {
     localStorage.removeItem("username");
     localStorage.removeItem("isStaff");
     window.location.href = "login.html";
+}
+
+// Función auxiliar para mostrar el Popup (Modal)
+function showSuccessModal(titulo, documento, fecha) {
+    const modalTitle = document.getElementById('successModalTitle');
+    const modalDetails = document.getElementById('successModalDetails');
+    
+    modalTitle.textContent = titulo;
+    modalDetails.innerHTML = `
+        <p class="mb-1">Documento N°: <strong>${documento}</strong></p>
+        <p class="mb-0">Fecha y Hora: <br><strong>${fecha}</strong></p>
+    `;
+
+    // Usamos la API de Bootstrap para mostrar el modal
+    const myModal = new bootstrap.Modal(document.getElementById('successModal'));
+    myModal.show();
 }
 
 // =============================================
@@ -189,6 +205,19 @@ function showModule(moduleIdToShow) {
 
 function loadStockModule() {
     document.getElementById("refresh-stock-btn").addEventListener("click", fetchInsumos);
+    
+    // Lógica del buscador
+    const searchInput = document.getElementById("stock-search");
+    searchInput.addEventListener("input", (e) => {
+        const termino = e.target.value.toLowerCase();
+        const resultadosFiltrados = inventarioCompleto.filter(insumo => {
+            const nombre = insumo.nombre ? insumo.nombre.toLowerCase() : "";
+            const codigo = insumo.codigo_producto ? insumo.codigo_producto.toLowerCase() : "";
+            return nombre.includes(termino) || codigo.includes(termino);
+        });
+        renderInsumosTable(resultadosFiltrados);
+    });
+
     fetchInsumos();
 }
 
@@ -199,6 +228,7 @@ async function fetchInsumos() {
         const response = await apiFetch("/api/inventory/insumos/");
         if (!response.ok) { throw new Error("No se pudieron cargar los insumos."); }
         const insumos = await response.json();
+        inventarioCompleto = insumos; // Guardar copia
         renderInsumosTable(insumos);
     } catch (error) {
         console.error(error);
@@ -388,7 +418,10 @@ async function handleRegistrarEntrada() {
     const alertBox = document.getElementById("entrada-alert");
     registerBtn.disabled = true;
     registerBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Registrando...';
+    
+    // Ocultamos la alerta antigua por si acaso estaba visible
     alertBox.classList.add("d-none"); 
+    
     const payloadDetalles = currentMovementItems.map(item => ({
         insumo_id: parseInt(item.insumoId),
         numero_lote: item.numeroLote,
@@ -396,6 +429,7 @@ async function handleRegistrarEntrada() {
         cantidad: item.cantidad
     }));
     const payload = { detalles: payloadDetalles };
+    
     try {
         const response = await apiFetch("/api/inventory/entradas/", {
             method: "POST",
@@ -403,17 +437,16 @@ async function handleRegistrarEntrada() {
         });
         const data = await response.json();
         if (!response.ok) { throw new Error(JSON.stringify(data)); }
+        
         const nuevoMovimiento = data;
         const fecha = new Date(nuevoMovimiento.fecha_registro).toLocaleString("es-CL", {
             day: '2-digit', month: '2-digit', year: 'numeric',
             hour: '2-digit', minute: '2-digit'
         });
-        alertBox.innerHTML = `
-            <strong>¡Entrada registrada exitosamente!</strong><br>
-            Documento: <b>${nuevoMovimiento.numero_documento}</b><br>
-            Fecha: ${fecha}
-        `;
-        alertBox.className = "alert alert-success mt-3";
+
+        // --- CAMBIO: AHORA MOSTRAMOS EL POPUP ---
+        showSuccessModal("¡Entrada Registrada!", nuevoMovimiento.numero_documento, fecha);
+        
         currentMovementItems = [];
         renderEntradaTable();
         fetchInsumos(); 
@@ -421,6 +454,7 @@ async function handleRegistrarEntrada() {
         console.error(error);
         alertBox.textContent = `Error al registrar: ${error.message}`;
         alertBox.className = "alert alert-danger mt-3";
+        alertBox.classList.remove("d-none"); // Mostramos alerta solo si hay error
     } finally {
         registerBtn.disabled = false;
         registerBtn.innerHTML = '<i class="bi bi-check-lg"></i> Registrar Entrada';
@@ -584,7 +618,10 @@ async function handleRegistrarSalida() {
     }
     registerBtn.disabled = true;
     registerBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Registrando...';
+    
+    // Ocultamos la alerta antigua
     alertBox.classList.add("d-none"); 
+    
     const payloadDetalles = currentMovementItems.map(item => ({
         lote: parseInt(item.loteId), 
         cantidad: item.cantidad
@@ -608,12 +645,10 @@ async function handleRegistrarSalida() {
             day: '2-digit', month: '2-digit', year: 'numeric',
             hour: '2-digit', minute: '2-digit'
         });
-        alertBox.innerHTML = `
-            <strong>¡Salida registrada exitosamente!</strong><br>
-            Documento: <b>${nuevoMovimiento.numero_documento}</b><br>
-            Fecha: ${fecha}
-        `;
-        alertBox.className = "alert alert-success mt-3";
+
+        // --- CAMBIO: AHORA MOSTRAMOS EL POPUP ---
+        showSuccessModal("¡Salida Registrada!", nuevoMovimiento.numero_documento, fecha);
+        
         currentMovementItems = [];
         renderSalidaTable();
         document.getElementById("salida-servicio-select").value = "";
@@ -623,6 +658,7 @@ async function handleRegistrarSalida() {
         console.error(error);
         alertBox.textContent = `Error al registrar: ${error.message}`;
         alertBox.className = "alert alert-danger mt-3";
+        alertBox.classList.remove("d-none"); // Solo si hay error
     } finally {
         registerBtn.disabled = false;
         registerBtn.innerHTML = '<i class="bi bi-check-lg"></i> Registrar Salida';
@@ -644,10 +680,14 @@ function loadReportesModule() {
         e.preventDefault();
         handleGenerateReport();
     });
+
     document.getElementById("report-clear-btn").addEventListener("click", () => {
-        document.getElementById("report-form").reset();
-        handleGenerateReport(); 
+        document.getElementById("report-form").reset(); 
+        document.getElementById("report-table-body").innerHTML = 
+            `<tr><td colspan="8" class="text-center text-muted p-4">Seleccione los filtros y genere un reporte.</td></tr>`;
+        currentReportData = []; 
     });
+
     document.getElementById("report-download-csv-btn").addEventListener("click", exportReportToCSV);
 }
 
